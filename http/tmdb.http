@@ -33,3 +33,9 @@ GET https://api.themoviedb.org/3/search/movie?query=O&page=200
 Authorization: Bearer {{tmdbToken}}
 Accept: application/json
 ###
+
+###
+GET https://api.themoviedb.org/3/configuration
+Authorization: Bearer {{tmdbToken}}
+Accept: application/json
+###
