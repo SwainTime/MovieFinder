@@ -100,3 +100,83 @@ This file will include every decision that I have made for the project. Every po
 
 **Alternatives:**
 - Passing the values of TMDB unchanged: the frontend would have to check for both null and empty string and would depend on TMDB's quirks.
+
+---
+
+## 07 - Search endpoint: GET /api/movies?query=...
+
+**Why:**
+- movies is the collection, and query parameters filter it. This follows common REST conventions and keeps the URL structure consistent with GET /api/movies/{id}.
+- All search options (query, page, year and later filters) are query parameters on the same endpoint, so adding a new filter does not need a new path.
+- If query is missing or blank, the backend returns a 400 with a clear message instead of calling TMDB, since TMDB returns the same empty result for a blank query as for a query with no matches.
+
+**Trade-offs:**
+- Without a query, the URL looks like it should list all movies, so this behaviour has to be clearly defined and documented.
+
+**Alternatives:**
+- GET /api/movies/search?query=...: makes the text search more explicit, but is less consistent with treating movies as a collection.
+- Returning popular movies when no query is given: a natural fit for this URL and useful for a home page, but not needed for the assignment. A possible later extension.
+
+---
+## 08 - DTO design
+
+**Why:**
+- The backend returns its own DTOs instead of TMDB's raw JSON: MovieSummary for search results, MovieSearchResponse for a page of results, and MovieDetails for a single movie.
+- Search results and details use separate DTOs, because TMDB's search results do not contain fields like runtime, and the results list only needs a lightweight version of each movie.
+- The search response is an object with results, page, totalPages and totalResults instead of a plain list, so the frontend can paginate and new fields can be added later without breaking it.
+- The backend prepares the data for display: full poster URLs instead of paths, genre names instead of IDs, and ratings rounded to one decimal.
+- The rating is null when a movie has no votes, so "no rating" is not shown as a rating of 0. voteCount is included so the frontend can tell how reliable a rating is.
+- Release dates are returned as full ISO dates (2022-03-04); the frontend decides how to format them.
+- DTOs are Java records: immutable, short, and built into the language.
+
+**Trade-offs:**
+- Showing genre names requires TMDB's genre list, which is an extra call (cached, since it rarely changes).
+- Mapping TMDB's responses to my own DTOs means extra code that must be kept in sync when I use new TMDB fields.
+
+**Alternatives:**
+- Returning TMDB's JSON directly: less code, but the frontend would depend on TMDB's format and quirks.
+- Lombok for the DTOs: mainly useful for mutable classes like JPA entities, which this project does not have. For immutable DTOs, records already remove the boilerplate without an extra dependency.
+- Returning only the release year: simpler, but loses information that the frontend might need.
+
+---
+
+## 09 - Filtering and sorting in the backend
+
+**Why:**
+- TMDB's search endpoint only supports a text query, page and year. It cannot filter by genre or rating, and /discover can filter but cannot search by text.
+- The backend therefore supports its own filters (genre, minRating) and sorting (sort=rating or sort=releaseDate) on top of TMDB's search results.
+- Without filters or sorting, TMDB's pagination is passed through unchanged: one TMDB call, accurate totals.
+- With filters or sorting, the backend fetches up to 5 TMDB pages (the 100 most relevant results), filters and sorts them, and paginates the result itself. Filtering a single page of 20 would give uneven or empty pages, and sorting a single page would only sort those 20 movies.
+- I will first start small with a plain search, then filtering and sorting on a single page, then pooling multiple pages, fetched in parallel and cached.
+
+**Trade-offs:**
+- Filtering and sorting only cover the 100 most relevant results, not every match. This is documented in the README and visible in the response.
+- Up to 5 TMDB calls per filtered request instead of 1. Caching TMDB pages and fetching them in parallel keeps this cheap and fast.
+
+**Alternatives:**
+- Filtering within a single TMDB page: simplest, but gives uneven pages and misleading sorting.
+- Using /discover for filtering: correct pagination, but it cannot be combined with a text search.
+- Fetching all result pages: complete, but up to 500 calls per request, which is far too slow and wasteful.
+
+---
+
+## 10 - Error handling
+
+**Why:**
+- Every error is returned in the same JSON format (`status`, `error`, `message`, `path`, `timestamp`), so the frontend can handle all errors in one way.
+- Messages are safe to show to users: stack traces, TMDB's raw errors and internal details are never returned, only logged.
+- A search with no matches is not an error: it returns 200 with an empty results list.
+- Input is validated before calling TMDB, so invalid requests return a 400 without costing an external call.
+- Status codes separate client errors from server errors:
+    - 400 for invalid input (blank query, page outside 1-500, invalid filters or id)
+    - 404 when a specific movie does not exist
+    - 429 when a client sends too many requests to my API
+    - 502 when TMDB fails, 503 when TMDB rate-limits me, 504 when TMDB does not respond in time
+    - 500 when TMDB rejects my API key, because that is my own misconfiguration and not the user's fault
+- All errors are handled in one central place (`@RestControllerAdvice`) instead of in every controller.
+
+**Trade-offs:**
+- Mapping every TMDB error to my own status codes is extra code, and new TMDB error cases need to be added explicitly.
+
+**Alternatives:**
+- Passing TMDB's errors through: less code, but it leaks internal details and confuses client and server errors (e.g. TMDB's 401 would tell the user they are not authenticated).
