@@ -2,8 +2,9 @@ package io.github.swaintime.moviefinder;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
 
-@SpringBootApplication
+@SpringBootApplication @ConfigurationPropertiesScan
 public class BackendApplication {
 
     public static void main(String[] args) {
