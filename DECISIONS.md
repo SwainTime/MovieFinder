@@ -180,3 +180,19 @@ This file will include every decision that I have made for the project. Every po
 
 **Alternatives:**
 - Passing TMDB's errors through: less code, but it leaks internal details and confuses client and server errors (e.g. TMDB's 401 would tell the user they are not authenticated).
+
+---
+
+## 11 - Package structure: by feature
+
+**Why:**
+- Code is grouped by feature instead of by layer: `tmdb` (configuration, TMDB response records and client), `movie` (my endpoints, service and DTOs) and `common` (error handling and shared configuration).
+- Everything related to TMDB is in one package, so replacing TMDB with another movie API would mainly affect that package.
+- Related classes are next to each other, which makes the code easier to navigate.
+- The base package `io.github.swaintime.moviefinder` follows the Java convention of a reversed domain, using my GitHub domain.
+
+**Trade-offs:**
+- The layers (controller, service, client) are less visible from the folder structure, so class names have to make them clear.
+
+**Alternatives:**
+- Package by layer (`controller`, `service`, `client`, `dto`): common in small projects, but spreads one feature over many packages and mixes TMDB's classes with my own.
