@@ -196,3 +196,34 @@ This file will include every decision that I have made for the project. Every po
 
 **Alternatives:**
 - Package by layer (`controller`, `service`, `client`, `dto`): common in small projects, but spreads one feature over many packages and mixes TMDB's classes with my own.
+
+---
+
+## 12 - TMDB client: concrete class returning TMDB records
+
+**Why:**
+- `TmdbClient` is a concrete class that only makes HTTP calls to TMDB and returns records mirroring TMDB's JSON. The service in the `movie` package maps them to my own DTOs.
+- This keeps the client small and focused, and it is enough for an app that uses a single movie API.
+- The `RestClient` is configured once (base URL, authorization header, timeouts), so the client methods only describe the request itself.
+- User input is passed as a URI variable ({query}) instead of directly into the URL template or by string concatenation, so input like fast & furious is fully encoded.
+
+**Trade-offs:**
+- The service depends on TMDB's records, so switching to another movie API would mean changing both the client and the mapping, not only the client.
+
+**Alternatives:**
+- An interface like `MovieProvider` that returns my own types, with a TMDB implementation that maps internally: truly swappable, but more code and not needed while there is only one provider. This is how I would design it if multiple providers were required.
+
+---
+
+## 13 - HTTP client: Spring RestClient
+
+**Why:**
+- RestClient is Spring's modern synchronous HTTP client with a simple, fluent API.
+- It uses Java's built-in `HttpClient` underneath (via `JdkClientHttpRequestFactory`), so no extra HTTP library is needed.
+- Connect and read timeouts are configurable, so a slow or unresponsive TMDB cannot block my server threads indefinitely.
+
+**Trade-offs:**
+- Requests are blocking: each request waits for TMDB's response. This is fine for this app, and parallel calls can still be made later with virtual threads.
+
+**Alternatives:**
+- RestTemplate: the older Spring HTTP client, now in maintenance mode.
