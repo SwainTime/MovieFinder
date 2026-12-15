@@ -5,7 +5,7 @@ Accept: application/json
 ###
 
 ###
-GET https://api.themoviedb.org/3/search/movie?query=batman&year=2022&page=2
+GET https://api.themoviedb.org/3/search/movie?overivew=
 Authorization: Bearer {{tmdbToken}}
 Accept: application/json
 ###
@@ -18,6 +18,18 @@ Accept: application/json
 
 ###
 GET https://api.themoviedb.org/3/genre/movie/list
+Authorization: Bearer {{tmdbToken}}
+Accept: application/json
+###
+
+###
+GET https://api.themoviedb.org/3/search/movie?query=auhfjsdfbs
+Authorization: Bearer {{tmdbToken}}
+Accept: application/json
+###
+
+###
+GET https://api.themoviedb.org/3/search/movie?query=O&page=200
 Authorization: Bearer {{tmdbToken}}
 Accept: application/json
 ###
