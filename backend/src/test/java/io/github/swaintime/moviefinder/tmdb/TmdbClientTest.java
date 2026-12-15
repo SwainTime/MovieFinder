@@ -1,0 +1,111 @@
+package io.github.swaintime.moviefinder.tmdb;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
+
+import java.time.Duration;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.client.MockRestServiceServer;
+import org.springframework.web.client.RestClient;
+
+import io.github.swaintime.moviefinder.tmdb.response.TmdbMovieResult;
+import io.github.swaintime.moviefinder.tmdb.response.TmdbSearchResponse;
+
+class TmdbClientTest {
+
+    private static final String emptySearch = """
+            { "page": 1, "results": [], "total_pages": 1, "total_results": 0 }
+            """;
+
+    private MockRestServiceServer server;
+    private TmdbClient client;
+
+    @BeforeEach
+    void setUp() {
+        TmdbProperties properties = new TmdbProperties(
+                "https://api.test/3",
+                "https://image.test/t/p",
+                "w500",
+                "test-token",
+                Duration.ofSeconds(2),
+                Duration.ofSeconds(5));
+
+        RestClient configured = new TmdbClientConfig().tmdbRestClient(RestClient.builder(), properties);
+        RestClient.Builder builder = configured.mutate();
+        server = MockRestServiceServer.bindTo(builder).build();
+        client = new TmdbClient(builder.build());
+    }
+
+    // ensures fast & furious arrives properly since & could interfere with the URI
+    @Test
+    void searchEncodesQueryAndSendsBearerToken() {
+        server.expect(requestTo(
+                        "https://api.test/3/search/movie?query=fast%20%26%20furious&page=1&include_adult=false"))
+                .andExpect(method(HttpMethod.GET))
+                .andExpect(header(HttpHeaders.AUTHORIZATION, "Bearer test-token"))
+                .andRespond(withSuccess(emptySearch, MediaType.APPLICATION_JSON));
+
+        client.searchMovies("fast & furious", 1, null);
+
+        server.verify();
+    }
+
+    // tests if the optional year works properly, since the year is optional,
+    // so primary_release_year must only be added to the URI when a year is given.
+    @Test
+    void searchAddsReleaseYearOnlyWhenGiven() {
+        server.expect(requestTo(
+                        "https://api.test/3/search/movie?query=batman&page=2&include_adult=false&primary_release_year=2008"))
+                .andRespond(withSuccess(emptySearch, MediaType.APPLICATION_JSON));
+
+        client.searchMovies("batman", 2, 2008);
+
+        server.verify();
+    }
+
+    // tests empty/null fields. TMDB sends "" and null for missing values,
+    // the client should pass them through unchanged, and the mapper normalizes them later.
+    @Test
+    void searchMapsJsonIncludingMissingValues() {
+        String json = """
+                {
+                  "page": 1,
+                  "results": [
+                    {
+                      "id": 155,
+                      "title": "The Dark Knight",
+                      "overview": "",
+                      "release_date": "",
+                      "poster_path": null,
+                      "vote_average": 8.5,
+                      "vote_count": 30000,
+                      "genre_ids": [28, 80]
+                    }
+                  ],
+                  "total_pages": 1,
+                  "total_results": 1
+                }
+                """;
+        server.expect(requestTo(
+                        "https://api.test/3/search/movie?query=batman&page=1&include_adult=false"))
+                .andRespond(withSuccess(json, MediaType.APPLICATION_JSON));
+
+        TmdbSearchResponse response = client.searchMovies("batman", 1, null);
+
+        assertThat(response.totalResults()).isEqualTo(1);
+        TmdbMovieResult movie = response.results().get(0);
+        assertThat(movie.id()).isEqualTo(155);
+        assertThat(movie.title()).isEqualTo("The Dark Knight");
+        assertThat(movie.releaseDate()).isEmpty();
+        assertThat(movie.posterPath()).isNull();
+        assertThat(movie.genreIds()).containsExactly(28, 80);
+    }
+}
