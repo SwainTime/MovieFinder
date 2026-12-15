@@ -75,13 +75,28 @@ This file will include every decision that I have made for the project. Every po
 **Why:**
 - The TMDB API key is a secret and must never end up in the repository.
 - The backend reads the key from an environment variable, so it is never stored in the code or in configuration files.
-- A `.env.example` file with a placeholder shows which variables are needed to run the project.
-- `.env` files are listed in `.gitignore`, so a local file with the real key cannot be committed by accident.
+- A .env.example file with a placeholder shows which variables are needed to run the project.
+- .env files are listed in .gitignore, so a local file with the real key cannot be committed by accident.
 
 **Trade-offs:**
 - Anyone running the project has to set the environment variable first (see README).
 
 **Alternatives:**
-- Hardcoding the key in `application.properties`: not an option since it would end up in the Git history, where it stays even after being deleted.
+- Hardcoding the key in application.properties: not an option since it would end up in the Git history, where it stays even after being deleted.
 - A secrets manager like AWS Secrets Manager: the right choice for a bigger application, but too much setup for a local demo project.
 - Calling TMDB directly from the frontend: not an option, because the key would be visible to anyone in the browser.
+
+---
+
+## 06 - Missing values from TMDB
+
+**Why:**
+- TMDB is inconsistent: a missing overview or release_date is an empty string, while a missing poster_path is null.
+- My DTOs normalize all missing values to null, so the frontend has one consistent way to identify missing values.
+- It prevents bugs in the backend; bugs such as parsing an empty release_date as a date or building a poster URL from a null path.
+
+**Trade-offs:**
+- The frontend has to handle nulls and figure out what to show instead.
+
+**Alternatives:**
+- Passing the values of TMDB unchanged: the frontend would have to check for both null and empty string and would depend on TMDB's quirks.
