@@ -8,6 +8,8 @@ import io.github.swaintime.moviefinder.tmdb.response.TmdbMovieDetails;
 import io.github.swaintime.moviefinder.tmdb.response.TmdbSearchResponse;
 import org.springframework.stereotype.Service;
 
+import java.util.Locale;
+
 @Service
 public class MovieService {
     private final TmdbClient tmdbClient;
@@ -21,7 +23,7 @@ public class MovieService {
     }
 
     public MovieSearchResponse search(String query, int page, Integer year) {
-        TmdbSearchResponse response = tmdbClient.searchMovies(query.trim(), page, year);
+        TmdbSearchResponse response = tmdbClient.searchMovies(query.trim().toLowerCase(Locale.ROOT), page, year);
         return mapper.toSearchResponse(response, genreLookup.genreNames());
     }
 
