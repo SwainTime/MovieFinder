@@ -4,10 +4,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withResourceNotFound;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 import java.time.Duration;
+import java.util.Optional;
 
+import io.github.swaintime.moviefinder.tmdb.response.TmdbMovieDetails;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpHeaders;
@@ -107,5 +110,28 @@ class TmdbClientTest {
         assertThat(movie.releaseDate()).isEmpty();
         assertThat(movie.posterPath()).isNull();
         assertThat(movie.genreIds()).containsExactly(28, 80);
+    }
+
+    @Test
+    void movieDetailsReturnsMovieWhenFound() {
+        server.expect(requestTo("https://api.test/3/movie/155"))
+                .andExpect(header(HttpHeaders.AUTHORIZATION, "Bearer test-token"))
+                .andRespond(withSuccess("""
+                    { "id": 155, "title": "The Dark Knight", "runtime": 152 }
+                    """, MediaType.APPLICATION_JSON));
+
+        Optional<TmdbMovieDetails> result = client.getMovieDetails(155);
+
+        assertThat(result).isPresent();
+        assertThat(result.get().title()).isEqualTo("The Dark Knight");
+        assertThat(result.get().runtime()).isEqualTo(152);
+    }
+
+    @Test
+    void movieDetailsIsEmptyWhenTmdbReturns404() {
+        server.expect(requestTo("https://api.test/3/movie/999999999"))
+                .andRespond(withResourceNotFound());
+
+        assertThat(client.getMovieDetails(999999999)).isEmpty();
     }
 }

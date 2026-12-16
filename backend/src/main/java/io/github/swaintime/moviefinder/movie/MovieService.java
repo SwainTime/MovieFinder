@@ -1,8 +1,10 @@
 package io.github.swaintime.moviefinder.movie;
 
+import io.github.swaintime.moviefinder.movie.dto.MovieDetails;
 import io.github.swaintime.moviefinder.movie.dto.MovieSearchResponse;
 import io.github.swaintime.moviefinder.tmdb.TmdbClient;
 import io.github.swaintime.moviefinder.tmdb.TmdbGenreLookup;
+import io.github.swaintime.moviefinder.tmdb.response.TmdbMovieDetails;
 import io.github.swaintime.moviefinder.tmdb.response.TmdbSearchResponse;
 import org.springframework.stereotype.Service;
 
@@ -21,5 +23,11 @@ public class MovieService {
     public MovieSearchResponse search(String query, int page, Integer year) {
         TmdbSearchResponse response = tmdbClient.searchMovies(query.trim(), page, year);
         return mapper.toSearchResponse(response, genreLookup.genreNames());
+    }
+
+    public MovieDetails details(long id) {
+        TmdbMovieDetails movie = tmdbClient.getMovieDetails(id)
+                .orElseThrow(() -> new MovieNotFoundException(id));
+        return mapper.toDetails(movie);
     }
 }

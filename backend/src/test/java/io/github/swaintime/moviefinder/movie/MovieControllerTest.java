@@ -11,6 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.time.LocalDate;
 import java.util.List;
 
+import io.github.swaintime.moviefinder.movie.dto.MovieDetails;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -91,6 +92,36 @@ class MovieControllerTest {
     @ValueSource(strings = {"999", "3000", "abc"})
     void rejectsInvalidYear(String year) throws Exception {
         mockMvc.perform(get("/api/movies").param("query", "batman").param("year", year))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(movieService);
+    }
+
+    @Test
+    void returnsMovieDetails() throws Exception {
+        MovieDetails movie = new MovieDetails(155, "The Dark Knight", "The Dark Knight",
+                LocalDate.of(2008, 7, 16), "Story.", null, 8.5, 30000, List.of("Action"),
+                152, null, "tt0468569");
+        when(movieService.details(155)).thenReturn(movie);
+
+        mockMvc.perform(get("/api/movies/155"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.title").value("The Dark Knight"))
+                .andExpect(jsonPath("$.runtime").value(152));
+    }
+
+    @Test
+    void returns404WhenMovieDoesNotExist() throws Exception {
+        when(movieService.details(999)).thenThrow(new MovieNotFoundException(999));
+
+        mockMvc.perform(get("/api/movies/999"))
+                .andExpect(status().isNotFound());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"0", "-5", "abc"})
+    void rejectsInvalidMovieId(String id) throws Exception {
+        mockMvc.perform(get("/api/movies/" + id))
                 .andExpect(status().isBadRequest());
 
         verifyNoInteractions(movieService);
