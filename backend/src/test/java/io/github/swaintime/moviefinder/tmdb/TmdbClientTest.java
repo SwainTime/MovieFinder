@@ -1,12 +1,14 @@
 package io.github.swaintime.moviefinder.tmdb;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
-import static org.springframework.test.web.client.response.MockRestResponseCreators.withResourceNotFound;
-import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.*;
 
+import java.net.ConnectException;
+import java.net.http.HttpTimeoutException;
 import java.time.Duration;
 import java.util.Optional;
 
@@ -17,6 +19,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
+import org.springframework.test.web.client.ResponseActions;
 import org.springframework.web.client.RestClient;
 
 import io.github.swaintime.moviefinder.tmdb.response.TmdbMovieResult;
@@ -133,5 +136,58 @@ class TmdbClientTest {
                 .andRespond(withResourceNotFound());
 
         assertThat(client.getMovieDetails(999999999)).isEmpty();
+    }
+
+    @Test
+    void invalidTokenBecomesAuthenticationFailed() {
+        expectSearch().andRespond(withUnauthorizedRequest());
+
+        assertTmdbFailure(TmdbException.Reason.AUTHENTICATION_FAILED);
+    }
+
+    @Test
+    void tmdbRateLimitBecomesRateLimited() {
+        expectSearch().andRespond(withTooManyRequests());
+
+        assertTmdbFailure(TmdbException.Reason.RATE_LIMITED);
+    }
+
+    @Test
+    void tmdbServerErrorBecomesUnavailable() {
+        expectSearch().andRespond(withServerError());
+
+        assertTmdbFailure(TmdbException.Reason.UNAVAILABLE);
+    }
+
+    @Test
+    void timeoutBecomesTimeout() {
+        expectSearch().andRespond(withException(new HttpTimeoutException("timed out")));
+
+        assertTmdbFailure(TmdbException.Reason.TIMEOUT);
+    }
+
+    @Test
+    void connectionFailureBecomesUnavailable() {
+        expectSearch().andRespond(withException(new ConnectException("connection refused")));
+
+        assertTmdbFailure(TmdbException.Reason.UNAVAILABLE);
+    }
+
+    @Test
+    void malformedJsonBecomesUnavailable() {
+        expectSearch().andRespond(withSuccess("{ this is not json", MediaType.APPLICATION_JSON));
+
+        assertTmdbFailure(TmdbException.Reason.UNAVAILABLE);
+    }
+
+    private ResponseActions expectSearch() {
+        return server.expect(requestTo(
+                "https://api.test/3/search/movie?query=batman&page=1&include_adult=false"));
+    }
+
+    private void assertTmdbFailure(TmdbException.Reason reason) {
+        assertThatThrownBy(() -> client.searchMovies("batman", 1, null))
+                .isInstanceOfSatisfying(TmdbException.class,
+                        e -> assertThat(e.reason()).isEqualTo(reason));
     }
 }

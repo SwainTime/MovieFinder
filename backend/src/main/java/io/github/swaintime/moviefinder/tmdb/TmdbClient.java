@@ -5,9 +5,13 @@ import io.github.swaintime.moviefinder.tmdb.response.TmdbMovieDetails;
 import io.github.swaintime.moviefinder.tmdb.response.TmdbSearchResponse;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
 
+import java.net.http.HttpTimeoutException;
 import java.util.Optional;
+import java.util.function.Supplier;
 
 @Component
 public class TmdbClient {
@@ -17,7 +21,7 @@ public class TmdbClient {
     }
 
     public TmdbSearchResponse searchMovies(String query, Integer page, Integer year) {
-        return restClient.get()
+        return execute(() -> restClient.get()
                 .uri(uriBuilder -> uriBuilder
                         .path("/search/movie")
                         .queryParam("query", "{query}")
@@ -26,25 +30,43 @@ public class TmdbClient {
                         .queryParamIfPresent("primary_release_year", Optional.ofNullable(year))
                         .build(query))
                 .retrieve()
-                .body(TmdbSearchResponse.class);
+                .body(TmdbSearchResponse.class));
     }
 
     public TmdbGenreListResponse getGenres() {
-        return restClient.get()
+        return execute(() -> restClient.get()
                 .uri("/genre/movie/list")
                 .retrieve()
-                .body(TmdbGenreListResponse.class);
+                .body(TmdbGenreListResponse.class));
     }
 
     public Optional<TmdbMovieDetails> getMovieDetails(long id) {
-        try {
+       return execute(() -> {
+           try {
             return Optional.ofNullable(restClient.get()
                     .uri("/movie/{id}", id)
                     .retrieve()
                     .body(TmdbMovieDetails.class));
-        } catch (HttpClientErrorException.NotFound e) {
-            return Optional.empty();
-        }
+           } catch (HttpClientErrorException.NotFound e) {
+                return Optional.empty();
+           }
+       });
     }
 
+    private static <T> T execute(Supplier<T> call) {
+        try {
+            return call.get();
+        } catch (HttpClientErrorException.Unauthorized e) {
+            throw new TmdbException(TmdbException.Reason.AUTHENTICATION_FAILED, "TMDB rejected the API token", e);
+        } catch (HttpClientErrorException.TooManyRequests e) {
+            throw new TmdbException(TmdbException.Reason.RATE_LIMITED, "TMDB rate limit reached", e);
+        } catch (ResourceAccessException e) {
+            TmdbException.Reason reason = e.getCause() instanceof HttpTimeoutException
+                    ? TmdbException.Reason.TIMEOUT
+                    : TmdbException.Reason.UNAVAILABLE;
+            throw new TmdbException(reason, "Could not reach TMDB", e);
+        } catch (RestClientException e) {
+            throw new TmdbException(TmdbException.Reason.UNAVAILABLE, "TMDB request failed", e);
+        }
+    }
 }
