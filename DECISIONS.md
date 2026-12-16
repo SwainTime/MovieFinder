@@ -301,3 +301,20 @@ This file will include every decision that I have made for the project. Every po
 - Letting TMDB's 404 exception reach the controller: it would be returned as a 500, which is wrong, since the movie simply does not exist.
 - Throwing `MovieNotFoundException` directly in the client: fewer steps, but it would make the TMDB package depend on my app's concepts which should be avoided since it would create a circular dependency.
 - Returning `null` from the client: works, but `Optional` makes the "may be missing" case visible in the method signature, so callers are forced to deal with it.
+
+## 18 - Translating TMDB failures into TmdbException
+
+**Why:**
+- `TmdbClient` translates every failure from `RestClient` into one exception, `TmdbException`, with a reason: `TIMEOUT`, `RATE_LIMITED`, `AUTHENTICATION_FAILED` or `UNAVAILABLE`.
+- The rest of the app only knows that "TMDB failed, and why", not which HTTP library is used. Changing the HTTP client would only affect the `tmdb` package.
+- The translation is written once (a shared `execute` helper), not repeated in every client method. The original exception is kept as the cause, so the logs still show all details.
+- Timeouts and network failures are told apart: a timeout becomes a 504, a connection failure a 502.
+- The central handler maps each reason to a status code and a safe, generic message. An invalid token is logged as an error, since it needs a fix, while temporary TMDB problems are logged as warnings.
+- Unknown paths (404) and unsupported HTTP methods (405) have their own handlers, so the catch-all handler does not turn them into 500s.
+
+**Trade-offs:**
+- A new kind of TMDB failure has to be added to both the translation and the handler.
+
+**Alternatives:**
+- Handling `RestClient` exceptions directly in the central handler: less code, but the whole app would depend on the HTTP library used for TMDB.
+- A separate exception class per failure type: more explicit, but four classes for what is one concept with different reasons.
