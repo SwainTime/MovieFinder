@@ -23,3 +23,12 @@ GET http://localhost:8080/api/movies/abc
 Accept: application/json
 ###
 
+### 400 Bad Request
+GET http://localhost:8080/api/movies?query=
+Accept: application/json
+###
+
+### 400 Bad Request
+GET http://localhost:8080/api/bomb
+Accept: application/json
+###
