@@ -1,9 +1,12 @@
 package io.github.swaintime.moviefinder.movie;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultHandlers.print;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -12,8 +15,10 @@ import java.time.LocalDate;
 import java.util.List;
 
 import io.github.swaintime.moviefinder.movie.dto.MovieDetails;
+import io.github.swaintime.moviefinder.tmdb.TmdbException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -125,5 +130,77 @@ class MovieControllerTest {
                 .andExpect(status().isBadRequest());
 
         verifyNoInteractions(movieService);
+    }
+
+    @Test
+    void validationErrorsUseTheErrorFormat() throws Exception {
+        mockMvc.perform(get("/api/movies").param("query", "   "))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.error").value("Bad Request"))
+                .andExpect(jsonPath("$.message").value(containsString("query")))
+                .andExpect(jsonPath("$.path").value("/api/movies"))
+                .andExpect(jsonPath("$.timestamp").exists());
+    }
+
+    @Test
+    void missingQueryNamesTheParameter() throws Exception {
+        mockMvc.perform(get("/api/movies"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Missing required parameter 'query'"));
+    }
+
+    @Test
+    void unknownMovieUsesTheErrorFormat() throws Exception {
+        when(movieService.details(999)).thenThrow(new MovieNotFoundException(999));
+
+        mockMvc.perform(get("/api/movies/999"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404))
+                .andExpect(jsonPath("$.message").value("Movie with id 999 not found"));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "TIMEOUT, 504",
+            "RATE_LIMITED, 503",
+            "UNAVAILABLE, 502",
+            "AUTHENTICATION_FAILED, 500"
+    })
+    void tmdbFailuresMapToStatusCodes(TmdbException.Reason reason, int expectedStatus) throws Exception {
+        when(movieService.search("batman", 1, null))
+                .thenThrow(new TmdbException(reason, "internal detail", null));
+
+        String body = mockMvc.perform(get("/api/movies").param("query", "batman"))
+                .andExpect(status().is(expectedStatus))
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        assertThat(body).doesNotContain("internal detail");
+    }
+
+    @Test
+    void unexpectedErrorsDoNotLeakDetails() throws Exception {
+        when(movieService.search("batman", 1, null))
+                .thenThrow(new IllegalStateException("secret internal detail"));
+
+        mockMvc.perform(get("/api/movies").param("query", "batman"))
+                .andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.message").value("An unexpected error occurred."));
+    }
+
+    @Test
+    void unknownPathReturns404() throws Exception {
+        mockMvc.perform(get("/api/unknown"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404));
+    }
+
+    @Test
+    void wrongMethodReturns405() throws Exception {
+        mockMvc.perform(post("/api/movies"))
+                .andExpect(status().isMethodNotAllowed())
+                .andExpect(jsonPath("$.status").value(405));
     }
 }
