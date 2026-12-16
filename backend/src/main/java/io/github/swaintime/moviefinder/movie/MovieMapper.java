@@ -1,8 +1,11 @@
 package io.github.swaintime.moviefinder.movie;
 
+import io.github.swaintime.moviefinder.movie.dto.MovieDetails;
 import io.github.swaintime.moviefinder.movie.dto.MovieSearchResponse;
 import io.github.swaintime.moviefinder.movie.dto.MovieSummary;
 import io.github.swaintime.moviefinder.tmdb.TmdbProperties;
+import io.github.swaintime.moviefinder.tmdb.response.TmdbGenre;
+import io.github.swaintime.moviefinder.tmdb.response.TmdbMovieDetails;
 import io.github.swaintime.moviefinder.tmdb.response.TmdbMovieResult;
 import io.github.swaintime.moviefinder.tmdb.response.TmdbSearchResponse;
 import org.springframework.stereotype.Component;
@@ -51,6 +54,24 @@ public class MovieMapper {
                 genreNamesFor(movie.genreIds(), genreNames));
     }
 
+    public MovieDetails toDetails(TmdbMovieDetails movie) {
+        int voteCount = movie.voteCount() == null ? 0 : movie.voteCount();
+
+        return new MovieDetails(
+                movie.id(),
+                movie.title(),
+                blankToNull(movie.originalTitle()),
+                parseDate(movie.releaseDate()),
+                blankToNull(movie.overview()),
+                posterUrl(movie.posterPath()),
+                rating(movie.voteAverage(), voteCount),
+                voteCount,
+                genreNamesOf(movie.genres()),
+                runtime(movie.runtime()),
+                blankToNull(movie.tagline()),
+                blankToNull(movie.imdbId()));
+    }
+
     private static Double rating(Double voteAverage, int voteCount) {
         if (voteAverage == null || voteCount == 0) {
             return null;
@@ -88,6 +109,20 @@ public class MovieMapper {
         }
         return genreIds.stream()
                 .map(genreNames::get)
+                .filter(Objects::nonNull)
+                .toList();
+    }
+
+    private static Integer runtime(Integer minutes) {
+        return minutes == null || minutes <= 0 ? null : minutes;
+    }
+
+    private static List<String> genreNamesOf(List<TmdbGenre> genres) {
+        if (genres == null) {
+            return List.of();
+        }
+        return genres.stream()
+                .map(TmdbGenre::name)
                 .filter(Objects::nonNull)
                 .toList();
     }
