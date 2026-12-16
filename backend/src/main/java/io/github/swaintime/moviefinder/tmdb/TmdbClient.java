@@ -1,8 +1,10 @@
 package io.github.swaintime.moviefinder.tmdb;
 
 import io.github.swaintime.moviefinder.tmdb.response.TmdbGenreListResponse;
+import io.github.swaintime.moviefinder.tmdb.response.TmdbMovieDetails;
 import io.github.swaintime.moviefinder.tmdb.response.TmdbSearchResponse;
 import org.springframework.stereotype.Component;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 
 import java.util.Optional;
@@ -34,5 +36,15 @@ public class TmdbClient {
                 .body(TmdbGenreListResponse.class);
     }
 
+    public Optional<TmdbMovieDetails> getMovieDetails(long id) {
+        try {
+            return Optional.ofNullable(restClient.get()
+                    .uri("/movie/{id}", id)
+                    .retrieve()
+                    .body(TmdbMovieDetails.class));
+        } catch (HttpClientErrorException.NotFound e) {
+            return Optional.empty();
+        }
+    }
 
 }

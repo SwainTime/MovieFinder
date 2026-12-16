@@ -1,0 +1,25 @@
+### 400 Error
+GET http://localhost:8080/api/movies?query=batman&page=0
+Accept: application/json
+###
+
+###
+GET http://localhost:8080/api/movies?query=batman
+Accept: application/json
+###
+
+### 200 Success
+GET http://localhost:8080/api/movies/200
+Accept: application/json
+###
+
+### 404 Not Found
+GET http://localhost:8080/api/movies/9999999999
+Accept: application/json
+###
+
+### 400 Bad Request
+GET http://localhost:8080/api/movies/abc
+Accept: application/json
+###
+

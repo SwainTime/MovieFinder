@@ -278,3 +278,26 @@ This file will include every decision that I have made for the project. Every po
 **Alternatives:**
 - Manual checks in the controller or service: more flexible, but repetitive and easy to forget for new parameters.
 - A request object with validated fields: cleaner when there are many parameters; a good option once filters and sorting are added.
+
+---
+
+## 17 - Movie details endpoint and "not found" handling
+
+**Why:**
+- `GET /api/movies/{id}` returns a `MovieDetails` DTO. It is a separate, flat record instead of nesting `MovieSummary`, so the JSON stays simple for the frontend.
+- The details mapping reuses the same rules as search. Genre names come directly from TMDB's details response, so no genre lookup is needed. A runtime of 0 means "unknown" and becomes `null`.
+- "Not found" is handled in three layers, each with one responsibility:
+  - `TmdbClient` returns `Optional.empty()` when TMDB responds with 404, because "no movie with this ID" is a normal answer, not an error.
+  - `MovieService` turns an empty result into a `MovieNotFoundException`, since "movie not found" is a concept of my app, not of TMDB.
+  - The exception results in a 404 for the client.
+- Only TMDB's 404 is caught; other errors (like an invalid token) still throw, so they are never mistaken for "not found".
+- Invalid IDs (`0`, negative numbers, non-numbers) return a 400 before TMDB is called.
+
+**Trade-offs:**
+- `MovieDetails` repeats most fields of `MovieSummary`, so a field shown in both places has to be added to both records.
+- The not-found case passes through three layers, which is more code to follow than handling it in one place, although each step is simple.
+
+**Alternatives:**
+- Letting TMDB's 404 exception reach the controller: it would be returned as a 500, which is wrong, since the movie simply does not exist.
+- Throwing `MovieNotFoundException` directly in the client: fewer steps, but it would make the TMDB package depend on my app's concepts which should be avoided since it would create a circular dependency.
+- Returning `null` from the client: works, but `Optional` makes the "may be missing" case visible in the method signature, so callers are forced to deal with it.

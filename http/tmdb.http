@@ -39,15 +39,3 @@ GET https://api.themoviedb.org/3/configuration
 Authorization: Bearer {{tmdbToken}}
 Accept: application/json
 ###
-
-### Call to my own code
-GET http://localhost:8080/api/movies?query=batman&page=0
-Authorization: Bearer {{tmdbToken}}
-Accept: application/json
-###
-
-###
-GET http://localhost:8080/api/movies?query=batman
-Authorization: Bearer {{tmdbToken}}
-Accept: application/json
-###
