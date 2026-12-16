@@ -44,7 +44,7 @@ public class TmdbClient {
                 .body(TmdbGenreListResponse.class));
     }
 
-    @Cacheable(cacheNames = CacheConfig.TMDB_MOVIE_DETAILS, unless = "#result = null")
+    @Cacheable(cacheNames = CacheConfig.TMDB_MOVIE_DETAILS, unless = "#result == null")
     public Optional<TmdbMovieDetails> getMovieDetails(long id) {
        return execute(() -> {
            try {
