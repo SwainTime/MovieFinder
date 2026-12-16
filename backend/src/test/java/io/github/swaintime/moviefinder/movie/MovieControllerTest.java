@@ -1,0 +1,98 @@
+package io.github.swaintime.moviefinder.movie;
+
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultHandlers.print;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.time.LocalDate;
+import java.util.List;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+
+import io.github.swaintime.moviefinder.movie.dto.MovieSearchResponse;
+import io.github.swaintime.moviefinder.movie.dto.MovieSummary;
+
+@WebMvcTest(controllers = MovieController.class, properties = "tmdb.api-token=test-token")
+class MovieControllerTest {
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @MockitoBean
+    private MovieService movieService;
+
+    @Test
+    void returnsSearchResultsAsJson() throws Exception {
+        MovieSummary movie = new MovieSummary(155, "The Dark Knight", LocalDate.of(2008, 7, 16),
+                "Story.", "https://image.test/t/p/w500/poster.jpg", 8.5, 30000, List.of("Action"));
+        when(movieService.search("batman", 1, null))
+                .thenReturn(new MovieSearchResponse(List.of(movie), 1, 1, 1));
+
+        mockMvc.perform(get("/api/movies").param("query", "batman"))
+                .andDo(print())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.results[0].title").value("The Dark Knight"))
+                .andExpect(jsonPath("$.results[0].releaseDate").value("2008-07-16"))
+                .andExpect(jsonPath("$.results[0].genres[0]").value("Action"))
+                .andExpect(jsonPath("$.totalResults").value(1));
+    }
+
+    @Test
+    void passesPageAndYearToService() throws Exception {
+        when(movieService.search("batman", 3, 2008))
+                .thenReturn(new MovieSearchResponse(List.of(), 3, 0, 0));
+
+        mockMvc.perform(get("/api/movies")
+                        .param("query", "batman")
+                        .param("page", "3")
+                        .param("year", "2008"))
+                .andExpect(status().isOk());
+
+        verify(movieService).search("batman", 3, 2008);
+    }
+
+    @Test
+    void rejectsMissingQuery() throws Exception {
+        mockMvc.perform(get("/api/movies"))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(movieService);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "   "})
+    void rejectsBlankQuery(String query) throws Exception {
+        mockMvc.perform(get("/api/movies").param("query", query))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(movieService);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"0", "501", "abc"})
+    void rejectsInvalidPage(String page) throws Exception {
+        mockMvc.perform(get("/api/movies").param("query", "batman").param("page", page))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(movieService);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"999", "3000", "abc"})
+    void rejectsInvalidYear(String year) throws Exception {
+        mockMvc.perform(get("/api/movies").param("query", "batman").param("year", year))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(movieService);
+    }
+}

@@ -227,3 +227,54 @@ This file will include every decision that I have made for the project. Every po
 
 **Alternatives:**
 - RestTemplate: the older Spring HTTP client, now in maintenance mode.
+
+---
+
+## 14 - Mapping: a dedicated, pure mapper
+
+**Why:**
+- All conversion from TMDB records to my DTOs happens in one class, `MovieMapper`, so the data-processing rules live in one place.
+- The mapper is pure: it does not call TMDB itself. The genre names are passed in as a parameter, so it can be tested without any HTTP or mocking.
+- One broken field does not break a whole search: a malformed release date becomes `null` instead of throwing, and unknown genre IDs are skipped.
+- Lists are never `null`: missing genres or results become empty lists, so the frontend can always loop over them. The DTOs store unmodifiable copies (`List.copyOf`), so they are fully immutable.
+- An empty search returns `totalPages: 0` instead of TMDB's `1`, since there are no pages of results.
+
+**Trade-offs:**
+- The genre map has to be passed through by the caller (the service), which adds a parameter to each mapping method.
+
+**Alternatives:**
+- Mapping inside the service: fewer classes, but mixes data conversion with business logic and is harder to test in isolation.
+
+---
+
+## 15 - Genre names: lazy in-memory lookup
+
+**Why:**
+- TMDB's search results only contain genre IDs, so the genre list is fetched once and kept in memory as an ID-to-name map (`TmdbGenreLookup`).
+- It is loaded on the first search instead of at startup, so the app can still start when TMDB is unavailable.
+- Loading is thread-safe (`volatile` + `synchronized`), so concurrent first requests do not call TMDB multiple times.
+- If loading fails, searches still work without genre names, the failure is logged, and the next request tries again.
+
+**Trade-offs:**
+- The genre list is never refreshed until the app restarts. TMDB's genres almost never change, and this will be replaced by a cache with an expiry time.
+
+**Alternatives:**
+- Loading genres at startup: simpler, but TMDB being down would prevent the app from starting.
+- Fetching genres on every search: always up to date, but doubles the number of TMDB calls.
+
+---
+
+## 16 - Input validation in the controller
+
+**Why:**
+- Request parameters are validated with Bean Validation annotations directly on the controller method: `query` is required, not blank and at most 100 characters; `page` is between 1 and 500 (TMDB's limit) with a default of 1; `year` is optional and between 1874 and 2100.
+- Invalid input returns a 400 before the service or TMDB is called.
+- Spring MVC's built-in method validation is used, without `@Validated` on the class, because that would switch to a mechanism that turns validation errors into a 500.
+- The service trims the query, so `"  batman  "` and `"batman"` are the same search (and later the same cache entry).
+
+**Trade-offs:**
+- The validation rules sit in annotations, so the limits (like 100 characters) are hardcoded rather than configurable.
+
+**Alternatives:**
+- Manual checks in the controller or service: more flexible, but repetitive and easy to forget for new parameters.
+- A request object with validated fields: cleaner when there are many parameters; a good option once filters and sorting are added.
