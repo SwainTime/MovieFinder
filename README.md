@@ -103,10 +103,8 @@ The tests don't call the real TMDB API and don't need a token.
 
 ## Known limitations and future work
 
-- Filtering and sorting cover the 100 most relevant results, not every match (see DECISIONS.md, entry 09).
+- Filtering and sorting cover the 100 most relevant results, not every match
 - The cache and rate limits are in memory and per instance. Running several instances would call for a shared store such as Redis.
-- Behind a reverse proxy, the rate limiter would need forwarded headers to see real client IPs.
-
 ---
 
 ## Attribution
