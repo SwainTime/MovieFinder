@@ -22,8 +22,9 @@ public class MovieService {
         this.mapper = mapper;
     }
 
-    public MovieSearchResponse search(String query, int page, Integer year) {
-        TmdbSearchResponse response = tmdbClient.searchMovies(query.trim().toLowerCase(Locale.ROOT), page, year);
+    public MovieSearchResponse search(SearchCriteria criteria) {
+        String query = criteria.query().trim().toLowerCase(Locale.ROOT);
+        TmdbSearchResponse response = tmdbClient.searchMovies(query, criteria.page(), criteria.year());
         return mapper.toSearchResponse(response, genreLookup.genreNames());
     }
 

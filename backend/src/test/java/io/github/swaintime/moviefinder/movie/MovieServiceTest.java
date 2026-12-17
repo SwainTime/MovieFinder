@@ -44,7 +44,7 @@ class MovieServiceTest {
                 .thenReturn(new TmdbSearchResponse(1, List.of(movie), 1, 1));
         when(genreLookup.genreNames()).thenReturn(Map.of(28, "Action"));
 
-        MovieSearchResponse result = service.search("  batman  ", 1, 2008);
+        MovieSearchResponse result = service.search(new SearchCriteria("  Batman  ", 1, 2008, null, null, null));
 
         verify(tmdbClient).searchMovies("batman", 1, 2008);
         assertThat(result.results()).hasSize(1);
