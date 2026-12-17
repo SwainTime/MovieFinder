@@ -319,6 +319,8 @@ This file will include every decision that I have made for the project. Every po
 - Handling `RestClient` exceptions directly in the central handler: less code, but the whole app would depend on the HTTP library used for TMDB.
 - A separate exception class per failure type: more explicit, but four classes for what is one concept with different reasons.
 
+---
+
 ## 19 - Caching TMDB responses with Caffeine
 
 **Why:**
@@ -337,3 +339,44 @@ This file will include every decision that I have made for the project. Every po
 - Spring's default cache (`ConcurrentHashMap`): no setup, but no expiry and no size limit, so it would grow forever and serve stale data.
 - Redis: a shared cache that survives restarts and works across multiple servers, but needs a separate service to run. The right choice once the app runs on more than one instance.
 - Caching the service's final DTOs: would need a separate entry for every filter and sort combination of the same TMDB data.
+
+---
+
+## 20 - Filtering and sorting: implementation
+
+**Why:**
+- The filter and sort parameters (`genre`, `minRating`, `sort`) are validated in the controller like the other parameters and bundled with the search parameters into a `SearchCriteria` record, so the service does not take six separate arguments that are easy to mix up.
+- `sort` is an enum (`RATING`, `RELEASE_DATE`) with a converter, so the URL can use friendly, case-insensitive values (`sort=releaseDate`) and an unknown value returns a 400 through the existing error handling.
+- Genres are filtered by name, case-insensitively (`genre=action`), which is friendlier than TMDB's numeric IDs. An unknown genre returns empty results, like any search without matches.
+- `minRating` excludes unrated movies, since they cannot meet a minimum rating.
+- Sorting by rating puts unrated movies last and breaks ties by vote count, so a rating based on many votes ranks above the same rating based on a few. Sorting by release date puts movies without a date last.
+- Sorting is stable, so ties keep TMDB's relevance order.
+- The filtering and sorting logic is a separate, class `MovieFilter` working on my own DTOs, so it can be tested without TMDB.
+- When pooling pages, duplicate movies (which can appear on two TMDB pages when the ordering shifts) are removed, keeping the first occurrence.
+- The response includes `resultsLimited`, which is `true` when filters or sorting only covered the first 5 TMDB pages while more results exist.
+
+**Trade-offs:**
+- Filtered and sorted results only cover the 100 most relevant TMDB results.
+- Genre filtering by name depends on TMDB's English genre names.
+
+**Alternatives:**
+- Binding the parameters directly into a request object: cleaner, but binding and validation errors would use different exception types than the error handling covers.
+- Using `/discover` when only filters are given: correct pagination over all results, but a second code path with different behaviour.
+
+---
+
+## 21 - Parallel fetching of TMDB pages with virtual threads
+
+**Why:**
+- When pooling, page 1 is fetched first (to learn how many pages exist), then the remaining pages are fetched in parallel, so an uncached filtered search takes about two TMDB round trips instead of five.
+- Each page request runs on its own virtual thread. Virtual threads are cheap, so blocking code with `RestClient` stays simple and efficient without switching to a reactive client.
+- The executor is used with try-with-resources, so all threads are finished before the method returns and none can leak.
+- Results are collected in page order, so TMDB's relevance order is kept even when a later page finishes first.
+- Exceptions from the threads are unwrapped, so a `TmdbException` (e.g. a timeout) still results in the right status code.
+
+**Trade-offs:**
+- Up to 4 TMDB calls run at the same time per uncached filtered search; still far below TMDB's rate limit, and cached pages cost nothing.
+- If one page fails, the other requests still finish before the error is returned.
+
+**Alternatives:**
+- Fetching pages one after another: simpler, but about five times slower for uncached filtered searches.
