@@ -380,3 +380,36 @@ This file will include every decision that I have made for the project. Every po
 
 **Alternatives:**
 - Fetching pages one after another: simpler, but about five times slower for uncached filtered searches.
+
+## 22 - CORS as the first servlet filter
+
+**Why:**
+- Only the frontend's origin may read API responses in a browser. Other origins are rejected with a 403.
+- Only `GET` is allowed, since the API only reads data. Browsers may cache the preflight answer for an hour.
+- CORS runs as a servlet filter before everything else, including the rate limiter. This way, even a 429 from the rate limiter carries the CORS headers, so the frontend can read it instead of seeing a CORS error.
+
+**Trade-offs:**
+
+**Alternatives:**
+- `WebMvcConfigurer.addCorsMappings`: the common setup, but it adds the CORS headers inside Spring MVC, so responses from earlier filters (like a 429) would not have them.
+- Allowing all origins (`*`): simplest, but any website could then use the API from its visitors' browsers.
+
+---
+
+## 23 - Rate limiting per IP with a token bucket
+
+**Why:**
+- Each IP address may make 30 requests per minute, with bursts up to 30. This protects my server and my TMDB quota from scripts hammering the API, while normal searching and paging are not affected.
+- The token bucket algorithm allows short bursts but limits the average rate. Tokens are refilled lazily when a request arrives, so there are no background threads.
+- Over the limit, the API returns a 429 with the usual error JSON and a `Retry-After` header saying how many seconds to wait.
+- It runs as a servlet filter after CORS, so rejected requests never reach the controllers, services or TMDB.
+- Buckets are stored in a Caffeine cache: buckets of idle IPs are removed after one refill period, and the number of buckets is capped, so many different IPs cannot fill the memory.
+- CORS preflight requests are not counted, since browsers send them automatically.
+- Time is measured with `System.nanoTime()`, which only moves forward, unlike the wall clock. It is passed in from outside, so the tests can control time without sleeping.
+
+**Trade-offs:**
+- Limits are per server instance and kept in memory; with several instances, each would have its own limits.
+
+**Alternatives:**
+- Bucket4j: a well-tested library with the same algorithm, and the better choice for limits shared across multiple servers. For a single server, my own implementation is about 30 lines and needs no extra dependency.
+- A fixed window (e.g. a counter reset every minute): simpler, but allows twice the limit around the window boundary.
