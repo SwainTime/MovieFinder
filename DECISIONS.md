@@ -1,6 +1,7 @@
 # Decision log
-This file will include every decision that I have made for the project. Every point will have what was decided, why, trade-offs and other alternatives that I have considered.
 
+This file will include every decision that I have made for the project. Every point will have what was decided, why, trade-offs and other alternatives that I have considered.
+ 
 ---
 
 ## 01 - Backend: Java + Spring Boot
@@ -66,7 +67,7 @@ This file will include every decision that I have made for the project. Every po
 - Both parts share one history, so commits need clear messages to show which part they change.
 
 **Alternatives:**
-- polyrepo: more separation, but harder to review, run together and keep in sync for a project this small.
+- Polyrepo: more separation, but harder to review, run together and keep in sync for a project this small.
 
 ---
 
@@ -75,14 +76,14 @@ This file will include every decision that I have made for the project. Every po
 **Why:**
 - The TMDB API key is a secret and must never end up in the repository.
 - The backend reads the key from an environment variable, so it is never stored in the code or in configuration files.
-- A .env.example file with a placeholder shows which variables are needed to run the project.
-- .env files are listed in .gitignore, so a local file with the real key cannot be committed by accident.
+- A `.env.example` file with a placeholder shows which variables are needed to run the project.
+- `.env` files are listed in `.gitignore`, so a local file with the real key cannot be committed by accident.
 
 **Trade-offs:**
 - Anyone running the project has to set the environment variable first (see README).
 
 **Alternatives:**
-- Hardcoding the key in application.properties: not an option since it would end up in the Git history, where it stays even after being deleted.
+- Hardcoding the key in `application.properties`: not an option since it would end up in the Git history, where it stays even after being deleted.
 - A secrets manager like AWS Secrets Manager: the right choice for a bigger application, but too much setup for a local demo project.
 - Calling TMDB directly from the frontend: not an option, because the key would be visible to anyone in the browser.
 
@@ -91,42 +92,43 @@ This file will include every decision that I have made for the project. Every po
 ## 06 - Missing values from TMDB
 
 **Why:**
-- TMDB is inconsistent: a missing overview or release_date is an empty string, while a missing poster_path is null.
-- My DTOs normalize all missing values to null, so the frontend has one consistent way to identify missing values.
-- It prevents bugs in the backend; bugs such as parsing an empty release_date as a date or building a poster URL from a null path.
+- TMDB is inconsistent: a missing `overview` or `release_date` is an empty string, while a missing `poster_path` is `null`.
+- My DTOs normalize all missing values to `null`, so the frontend has one consistent way to identify missing values.
+- It prevents bugs in the backend; bugs such as parsing an empty `release_date` as a date or building a poster URL from a `null` path.
 
 **Trade-offs:**
-- The frontend has to handle nulls and figure out what to show instead.
+- The frontend has to handle `null` values and figure out what to show instead.
 
 **Alternatives:**
-- Passing the values of TMDB unchanged: the frontend would have to check for both null and empty string and would depend on TMDB's quirks.
+- Passing the values of TMDB unchanged: the frontend would have to check for both `null` and empty string and would depend on TMDB's quirks.
 
 ---
 
-## 07 - Search endpoint: GET /api/movies?query=...
+## 07 - Search endpoint: `GET /api/movies?query=...`
 
 **Why:**
-- movies is the collection, and query parameters filter it. This follows common REST conventions and keeps the URL structure consistent with GET /api/movies/{id}.
-- All search options (query, page, year and later filters) are query parameters on the same endpoint, so adding a new filter does not need a new path.
-- If query is missing or blank, the backend returns a 400 with a clear message instead of calling TMDB, since TMDB returns the same empty result for a blank query as for a query with no matches.
+- `movies` is the collection, and query parameters filter it. This follows common REST conventions and keeps the URL structure consistent with `GET /api/movies/{id}`.
+- All search options (`query`, `page`, `year` and later filters) are query parameters on the same endpoint, so adding a new filter does not need a new path.
+- If `query` is missing or blank, the backend returns a 400 with a clear message instead of calling TMDB, since TMDB returns the same empty result for a blank query as for a query with no matches.
 
 **Trade-offs:**
 - Without a query, the URL looks like it should list all movies, so this behaviour has to be clearly defined and documented.
 
 **Alternatives:**
-- GET /api/movies/search?query=...: makes the text search more explicit, but is less consistent with treating movies as a collection.
+- `GET /api/movies/search?query=...`: makes the text search more explicit, but is less consistent with treating movies as a collection.
 - Returning popular movies when no query is given: a natural fit for this URL and useful for a home page, but not needed for the assignment. A possible later extension.
 
 ---
+
 ## 08 - DTO design
 
 **Why:**
-- The backend returns its own DTOs instead of TMDB's raw JSON: MovieSummary for search results, MovieSearchResponse for a page of results, and MovieDetails for a single movie.
-- Search results and details use separate DTOs, because TMDB's search results do not contain fields like runtime, and the results list only needs a lightweight version of each movie.
-- The search response is an object with results, page, totalPages and totalResults instead of a plain list, so the frontend can paginate and new fields can be added later without breaking it.
+- The backend returns its own DTOs instead of TMDB's raw JSON: `MovieSummary` for search results, `MovieSearchResponse` for a page of results, and `MovieDetails` for a single movie.
+- Search results and details use separate DTOs, because TMDB's search results do not contain fields like `runtime`, and the results list only needs a lightweight version of each movie.
+- The search response is an object with `results`, `page`, `totalPages` and `totalResults` instead of a plain list, so the frontend can paginate and new fields can be added later without breaking it.
 - The backend prepares the data for display: full poster URLs instead of paths, genre names instead of IDs, and ratings rounded to one decimal.
-- The rating is null when a movie has no votes, so "no rating" is not shown as a rating of 0. voteCount is included so the frontend can tell how reliable a rating is.
-- Release dates are returned as full ISO dates (2022-03-04); the frontend decides how to format them.
+- The rating is `null` when a movie has no votes, so "no rating" is not shown as a rating of 0. `voteCount` is included so the frontend can tell how reliable a rating is.
+- Release dates are returned as full ISO dates (`2022-03-04`); the frontend decides how to format them.
 - DTOs are Java records: immutable, short, and built into the language.
 
 **Trade-offs:**
@@ -143,8 +145,8 @@ This file will include every decision that I have made for the project. Every po
 ## 09 - Filtering and sorting in the backend
 
 **Why:**
-- TMDB's search endpoint only supports a text query, page and year. It cannot filter by genre or rating, and /discover can filter but cannot search by text.
-- The backend therefore supports its own filters (genre, minRating) and sorting (sort=rating or sort=releaseDate) on top of TMDB's search results.
+- TMDB's search endpoint only supports a text query, page and year. It cannot filter by genre or rating, and `/discover` can filter but cannot search by text.
+- The backend therefore supports its own filters (`genre`, `minRating`) and sorting (`sort=rating` or `sort=releaseDate`) on top of TMDB's search results.
 - Without filters or sorting, TMDB's pagination is passed through unchanged: one TMDB call, accurate totals.
 - With filters or sorting, the backend fetches up to 5 TMDB pages (the 100 most relevant results), filters and sorts them, and paginates the result itself. Filtering a single page of 20 would give uneven or empty pages, and sorting a single page would only sort those 20 movies.
 - I will first start small with a plain search, then filtering and sorting on a single page, then pooling multiple pages, fetched in parallel and cached.
@@ -155,7 +157,7 @@ This file will include every decision that I have made for the project. Every po
 
 **Alternatives:**
 - Filtering within a single TMDB page: simplest, but gives uneven pages and misleading sorting.
-- Using /discover for filtering: correct pagination, but it cannot be combined with a text search.
+- Using `/discover` for filtering: correct pagination, but it cannot be combined with a text search.
 - Fetching all result pages: complete, but up to 500 calls per request, which is far too slow and wasteful.
 
 ---
@@ -165,14 +167,14 @@ This file will include every decision that I have made for the project. Every po
 **Why:**
 - Every error is returned in the same JSON format (`status`, `error`, `message`, `path`, `timestamp`), so the frontend can handle all errors in one way.
 - Messages are safe to show to users: stack traces, TMDB's raw errors and internal details are never returned, only logged.
-- A search with no matches is not an error: it returns 200 with an empty results list.
+- A search with no matches is not an error: it returns 200 with an empty `results` list.
 - Input is validated before calling TMDB, so invalid requests return a 400 without costing an external call.
 - Status codes separate client errors from server errors:
-    - 400 for invalid input (blank query, page outside 1-500, invalid filters or id)
-    - 404 when a specific movie does not exist
-    - 429 when a client sends too many requests to my API
-    - 502 when TMDB fails, 503 when TMDB rate-limits me, 504 when TMDB does not respond in time
-    - 500 when TMDB rejects my API key, because that is my own misconfiguration and not the user's fault
+  - 400 for invalid input (blank query, page outside 1-500, invalid filters or id)
+  - 404 when a specific movie does not exist
+  - 429 when a client sends too many requests to my API
+  - 502 when TMDB fails, 503 when TMDB rate-limits me, 504 when TMDB does not respond in time
+  - 500 when TMDB rejects my API key, because that is my own misconfiguration and not the user's fault
 - All errors are handled in one central place (`@RestControllerAdvice`) instead of in every controller.
 
 **Trade-offs:**
@@ -205,7 +207,7 @@ This file will include every decision that I have made for the project. Every po
 - `TmdbClient` is a concrete class that only makes HTTP calls to TMDB and returns records mirroring TMDB's JSON. The service in the `movie` package maps them to my own DTOs.
 - This keeps the client small and focused, and it is enough for an app that uses a single movie API.
 - The `RestClient` is configured once (base URL, authorization header, timeouts), so the client methods only describe the request itself.
-- User input is passed as a URI variable ({query}) instead of directly into the URL template or by string concatenation, so input like fast & furious is fully encoded.
+- User input is passed as a URI variable (`{query}`) instead of directly into the URL template or by string concatenation, so input like `fast & furious` is fully encoded.
 
 **Trade-offs:**
 - The service depends on TMDB's records, so switching to another movie API would mean changing both the client and the mapping, not only the client.
@@ -218,7 +220,7 @@ This file will include every decision that I have made for the project. Every po
 ## 13 - HTTP client: Spring RestClient
 
 **Why:**
-- RestClient is Spring's modern synchronous HTTP client with a simple, fluent API.
+- `RestClient` is Spring's modern synchronous HTTP client with a simple, fluent API.
 - It uses Java's built-in `HttpClient` underneath (via `JdkClientHttpRequestFactory`), so no extra HTTP library is needed.
 - Connect and read timeouts are configurable, so a slow or unresponsive TMDB cannot block my server threads indefinitely.
 
@@ -226,7 +228,7 @@ This file will include every decision that I have made for the project. Every po
 - Requests are blocking: each request waits for TMDB's response. This is fine for this app, and parallel calls can still be made later with virtual threads.
 
 **Alternatives:**
-- RestTemplate: the older Spring HTTP client, now in maintenance mode.
+- `RestTemplate`: the older Spring HTTP client, now in maintenance mode.
 
 ---
 
@@ -302,6 +304,8 @@ This file will include every decision that I have made for the project. Every po
 - Throwing `MovieNotFoundException` directly in the client: fewer steps, but it would make the TMDB package depend on my app's concepts which should be avoided since it would create a circular dependency.
 - Returning `null` from the client: works, but `Optional` makes the "may be missing" case visible in the method signature, so callers are forced to deal with it.
 
+---
+
 ## 18 - Translating TMDB failures into TmdbException
 
 **Why:**
@@ -324,7 +328,7 @@ This file will include every decision that I have made for the project. Every po
 ## 19 - Caching TMDB responses with Caffeine
 
 **Why:**
-- TMDB responses are cached in memory with @Cacheable and Caffeine, which adds expiry times and size limits.
+- TMDB responses are cached in memory with `@Cacheable` and Caffeine, which adds expiry times and size limits.
 - Caching happens at the TMDB client, not the service: the cache stores TMDB's responses per request (query, page and year for search; the ID for details). This way, changing filters or sorting later can reuse the same cached TMDB pages instead of calling TMDB again.
 - Each type of data has its own expiry time, based on how often it changes: genres 24 hours, movie details 1 hour, search results 10 minutes. Each cache is limited to a maximum number of entries, so memory use stays bounded.
 - Failures are never cached, so a TMDB outage is retried on the next request. "Movie not found" is not cached either, so newly added movies appear immediately.
@@ -381,6 +385,8 @@ This file will include every decision that I have made for the project. Every po
 **Alternatives:**
 - Fetching pages one after another: simpler, but about five times slower for uncached filtered searches.
 
+---
+
 ## 22 - CORS as the first servlet filter
 
 **Why:**
@@ -413,3 +419,4 @@ This file will include every decision that I have made for the project. Every po
 **Alternatives:**
 - Bucket4j: a well-tested library with the same algorithm, and the better choice for limits shared across multiple servers. For a single server, my own implementation is about 30 lines and needs no extra dependency.
 - A fixed window (e.g. a counter reset every minute): simpler, but allows twice the limit around the window boundary.
+ 
