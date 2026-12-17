@@ -1,8 +1,10 @@
 package io.github.swaintime.moviefinder.tmdb;
 
+import io.github.swaintime.moviefinder.common.CacheConfig;
 import io.github.swaintime.moviefinder.tmdb.response.TmdbGenreListResponse;
 import io.github.swaintime.moviefinder.tmdb.response.TmdbMovieDetails;
 import io.github.swaintime.moviefinder.tmdb.response.TmdbSearchResponse;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.ResourceAccessException;
@@ -20,6 +22,7 @@ public class TmdbClient {
         this.restClient = tmdbRestClient;
     }
 
+    @Cacheable(cacheNames = CacheConfig.TMDB_SEARCH, sync = true)
     public TmdbSearchResponse searchMovies(String query, Integer page, Integer year) {
         return execute(() -> restClient.get()
                 .uri(uriBuilder -> uriBuilder
@@ -33,6 +36,7 @@ public class TmdbClient {
                 .body(TmdbSearchResponse.class));
     }
 
+    @Cacheable(cacheNames = CacheConfig.TMDB_GENRES, sync = true)
     public TmdbGenreListResponse getGenres() {
         return execute(() -> restClient.get()
                 .uri("/genre/movie/list")
@@ -40,6 +44,7 @@ public class TmdbClient {
                 .body(TmdbGenreListResponse.class));
     }
 
+    @Cacheable(cacheNames = CacheConfig.TMDB_MOVIE_DETAILS, unless = "#result == null")
     public Optional<TmdbMovieDetails> getMovieDetails(long id) {
        return execute(() -> {
            try {

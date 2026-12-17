@@ -318,3 +318,22 @@ This file will include every decision that I have made for the project. Every po
 **Alternatives:**
 - Handling `RestClient` exceptions directly in the central handler: less code, but the whole app would depend on the HTTP library used for TMDB.
 - A separate exception class per failure type: more explicit, but four classes for what is one concept with different reasons.
+
+## 19 - Caching TMDB responses with Caffeine
+
+**Why:**
+- TMDB responses are cached in memory with @Cacheable and Caffeine, which adds expiry times and size limits.
+- Caching happens at the TMDB client, not the service: the cache stores TMDB's responses per request (query, page and year for search; the ID for details). This way, changing filters or sorting later can reuse the same cached TMDB pages instead of calling TMDB again.
+- Each type of data has its own expiry time, based on how often it changes: genres 24 hours, movie details 1 hour, search results 10 minutes. Each cache is limited to a maximum number of entries, so memory use stays bounded.
+- Failures are never cached, so a TMDB outage is retried on the next request. "Movie not found" is not cached either, so newly added movies appear immediately.
+- `sync = true` ensures that when many users request the same uncached data at the same time, only one request goes to TMDB.
+- The query is trimmed and lowercased before searching, so "Batman" and "batman" share one cache entry; TMDB's search is case-insensitive anyway.
+- This replaces the manual in-memory genre lookup from entry 15: the genre list is now cached like other TMDB data, and the lookup only builds the ID-to-name map. Graceful degradation stays the same.
+
+**Trade-offs:**
+- The cache is in memory, so it is lost on restart and not shared if the app runs on several servers.
+
+**Alternatives:**
+- Spring's default cache (`ConcurrentHashMap`): no setup, but no expiry and no size limit, so it would grow forever and serve stale data.
+- Redis: a shared cache that survives restarts and works across multiple servers, but needs a separate service to run. The right choice once the app runs on more than one instance.
+- Caching the service's final DTOs: would need a separate entry for every filter and sort combination of the same TMDB data.

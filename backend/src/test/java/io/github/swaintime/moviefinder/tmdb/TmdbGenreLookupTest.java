@@ -2,14 +2,11 @@ package io.github.swaintime.moviefinder.tmdb;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.times;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.web.client.RestClientException;
 
 import io.github.swaintime.moviefinder.tmdb.response.TmdbGenre;
 import io.github.swaintime.moviefinder.tmdb.response.TmdbGenreListResponse;
@@ -21,20 +18,21 @@ class TmdbGenreLookupTest {
 
 
     @Test
-    void loadsGenresOnlyOnce() {
-        when(client.getGenres()).thenReturn(genres());
+    void mapsGenreIdsToNames() {
+        when(client.getGenres()).thenReturn(new TmdbGenreListResponse(List.of(
+                new TmdbGenre(28, "Action"),
+                new TmdbGenre(80, "Crime"))));
 
-        assertThat(lookup.genreNames()).containsEntry(28, "Action");
-        lookup.genreNames();
-
-        verify(client, times(1)).getGenres();
+        assertThat(lookup.genreNames())
+                .containsEntry(28, "Action")
+                .containsEntry(80, "Crime");
     }
 
     // checks that a fialure doesn't break anything and that failure isn't remembered(cached)
     @Test
     void firstFailSecondWorks() {
         when(client.getGenres())
-                .thenThrow(new RestClientException("TMDB down"))
+                .thenThrow(new TmdbException(TmdbException.Reason.UNAVAILABLE, "TMDB down", null))
                 .thenReturn(genres());
 
         assertThat(lookup.genreNames()).isEmpty();
