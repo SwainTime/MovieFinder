@@ -16,7 +16,7 @@ import org.springframework.web.filter.CorsFilter;
 import tools.jackson.databind.ObjectMapper;
 
 @Configuration
-@EnableConfigurationProperties(CorsProperties.class)
+@EnableConfigurationProperties({CorsProperties.class, RateLimitProperties.class})
 public class WebFilterConfig {
 
     @Bean
