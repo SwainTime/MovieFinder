@@ -41,8 +41,8 @@ class MovieControllerTest {
     void returnsSearchResultsAsJson() throws Exception {
         MovieSummary movie = new MovieSummary(155, "The Dark Knight", LocalDate.of(2008, 7, 16),
                 "Story.", "https://image.test/t/p/w500/poster.jpg", 8.5, 30000, List.of("Action"));
-        when(movieService.search("batman", 1, null))
-                .thenReturn(new MovieSearchResponse(List.of(movie), 1, 1, 1));
+        when(movieService.search(new SearchCriteria("batman", 1, null, null, null, null)))
+                .thenReturn(new MovieSearchResponse(List.of(movie), 1, 1, 1, false));
 
         mockMvc.perform(get("/api/movies").param("query", "batman"))
                 .andDo(print())
@@ -55,8 +55,8 @@ class MovieControllerTest {
 
     @Test
     void passesPageAndYearToService() throws Exception {
-        when(movieService.search("batman", 3, 2008))
-                .thenReturn(new MovieSearchResponse(List.of(), 3, 0, 0));
+        when(movieService.search(new SearchCriteria("batman", 1, null, null, null, null)))
+                .thenReturn(new MovieSearchResponse(List.of(), 3, 0, 0, false));
 
         mockMvc.perform(get("/api/movies")
                         .param("query", "batman")
@@ -64,7 +64,7 @@ class MovieControllerTest {
                         .param("year", "2008"))
                 .andExpect(status().isOk());
 
-        verify(movieService).search("batman", 3, 2008);
+        verify(movieService).search(new SearchCriteria("batman", 3, 2008, null, null, null));
     }
 
     @Test
@@ -168,7 +168,7 @@ class MovieControllerTest {
             "AUTHENTICATION_FAILED, 500"
     })
     void tmdbFailuresMapToStatusCodes(TmdbException.Reason reason, int expectedStatus) throws Exception {
-        when(movieService.search("batman", 1, null))
+        when(movieService.search(new SearchCriteria("batman", 1, null, null, null, null)))
                 .thenThrow(new TmdbException(reason, "internal detail", null));
 
         String body = mockMvc.perform(get("/api/movies").param("query", "batman"))
@@ -182,7 +182,7 @@ class MovieControllerTest {
 
     @Test
     void unexpectedErrorsDoNotLeakDetails() throws Exception {
-        when(movieService.search("batman", 1, null))
+        when(movieService.search(new SearchCriteria("batman", 1, null, null, null, null)))
                 .thenThrow(new IllegalStateException("secret internal detail"));
 
         mockMvc.perform(get("/api/movies").param("query", "batman"))
@@ -202,5 +202,38 @@ class MovieControllerTest {
         mockMvc.perform(post("/api/movies"))
                 .andExpect(status().isMethodNotAllowed())
                 .andExpect(jsonPath("$.status").value(405));
+    }
+
+    @Test
+    void passesFiltersAndSortingToService() throws Exception {
+        SearchCriteria expected = new SearchCriteria("batman", 1, null, "Action", 7.5, SortOption.RELEASE_DATE);
+        when(movieService.search(expected)).thenReturn(new MovieSearchResponse(List.of(), 1, 0, 0, false));
+
+        mockMvc.perform(get("/api/movies")
+                        .param("query", "batman")
+                        .param("genre", " Action ")
+                        .param("minRating", "7.5")
+                        .param("sort", "releaseDate"))
+                .andExpect(status().isOk());
+
+        verify(movieService).search(expected);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"-1", "10.5", "abc"})
+    void rejectsInvalidMinRating(String minRating) throws Exception {
+        mockMvc.perform(get("/api/movies").param("query", "batman").param("minRating", minRating))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(movieService);
+    }
+
+    @Test
+    void rejectsUnknownSortOption() throws Exception {
+        mockMvc.perform(get("/api/movies").param("query", "batman").param("sort", "banana"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Invalid value for parameter 'sort'"));
+
+        verifyNoInteractions(movieService);
     }
 }
