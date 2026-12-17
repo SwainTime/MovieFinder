@@ -1,8 +1,8 @@
 package io.github.swaintime.moviefinder.common.error;
 
-import java.time.Instant;
-
 import org.springframework.http.HttpStatus;
+
+import java.time.Instant;
 
 public record ApiError(
         int status,

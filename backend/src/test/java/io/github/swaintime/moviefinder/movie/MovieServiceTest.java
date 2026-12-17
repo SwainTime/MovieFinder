@@ -1,9 +1,16 @@
 package io.github.swaintime.moviefinder.movie;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.AssertionsForClassTypes.assertThatThrownBy;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.mockito.Mockito.*;
+import io.github.swaintime.moviefinder.movie.dto.MovieDetails;
+import io.github.swaintime.moviefinder.movie.dto.MovieSearchResponse;
+import io.github.swaintime.moviefinder.movie.dto.MovieSummary;
+import io.github.swaintime.moviefinder.tmdb.TmdbClient;
+import io.github.swaintime.moviefinder.tmdb.TmdbException;
+import io.github.swaintime.moviefinder.tmdb.TmdbGenreLookup;
+import io.github.swaintime.moviefinder.tmdb.TmdbProperties;
+import io.github.swaintime.moviefinder.tmdb.response.TmdbMovieDetails;
+import io.github.swaintime.moviefinder.tmdb.response.TmdbMovieResult;
+import io.github.swaintime.moviefinder.tmdb.response.TmdbSearchResponse;
+import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
 import java.util.ArrayList;
@@ -11,18 +18,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-import io.github.swaintime.moviefinder.movie.dto.MovieDetails;
-import io.github.swaintime.moviefinder.movie.dto.MovieSummary;
-import io.github.swaintime.moviefinder.tmdb.TmdbException;
-import io.github.swaintime.moviefinder.tmdb.response.TmdbMovieDetails;
-import org.junit.jupiter.api.Test;
-
-import io.github.swaintime.moviefinder.movie.dto.MovieSearchResponse;
-import io.github.swaintime.moviefinder.tmdb.TmdbClient;
-import io.github.swaintime.moviefinder.tmdb.TmdbGenreLookup;
-import io.github.swaintime.moviefinder.tmdb.TmdbProperties;
-import io.github.swaintime.moviefinder.tmdb.response.TmdbMovieResult;
-import io.github.swaintime.moviefinder.tmdb.response.TmdbSearchResponse;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.AssertionsForClassTypes.assertThatThrownBy;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.*;
 
 class MovieServiceTest {
 

@@ -1,12 +1,11 @@
 package io.github.swaintime.moviefinder.movie;
 
+import io.github.swaintime.moviefinder.movie.dto.MovieSummary;
+import org.springframework.stereotype.Component;
+
 import java.util.Comparator;
 import java.util.List;
 import java.util.stream.Stream;
-
-import org.springframework.stereotype.Component;
-
-import io.github.swaintime.moviefinder.movie.dto.MovieSummary;
 
 @Component
 public class MovieFilter {

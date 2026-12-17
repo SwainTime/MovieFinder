@@ -1,15 +1,14 @@
 package io.github.swaintime.moviefinder.tmdb;
 
-import java.util.List;
-import java.util.Map;
-import java.util.stream.Collectors;
-
+import io.github.swaintime.moviefinder.tmdb.response.TmdbGenre;
+import io.github.swaintime.moviefinder.tmdb.response.TmdbGenreListResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
-import io.github.swaintime.moviefinder.tmdb.response.TmdbGenre;
-import io.github.swaintime.moviefinder.tmdb.response.TmdbGenreListResponse;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 @Component
 public class TmdbGenreLookup {
