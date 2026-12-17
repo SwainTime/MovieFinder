@@ -1,6 +1,7 @@
 package io.github.swaintime.moviefinder.movie;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.AssertionsForClassTypes.assertThatThrownBy;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.*;
 
@@ -12,6 +13,7 @@ import java.util.Optional;
 
 import io.github.swaintime.moviefinder.movie.dto.MovieDetails;
 import io.github.swaintime.moviefinder.movie.dto.MovieSummary;
+import io.github.swaintime.moviefinder.tmdb.TmdbException;
 import io.github.swaintime.moviefinder.tmdb.response.TmdbMovieDetails;
 import org.junit.jupiter.api.Test;
 
@@ -142,6 +144,34 @@ class MovieServiceTest {
         MovieSearchResponse result = service.search(criteria("Action", 1));
 
         assertThat(result.results()).extracting(MovieSummary::id).containsExactly(1L, 2L, 3L);
+    }
+
+    @Test
+    void pagesStayInOrderWhenAnEarlierPageIsSlower() {
+        when(tmdbClient.searchMovies("batman", 1, null)).thenReturn(tmdbPage(1, 3, 1));
+        when(tmdbClient.searchMovies("batman", 2, null)).thenAnswer(invocation -> {
+            Thread.sleep(200);
+            return tmdbPage(2, 3, 2);
+        });
+        when(tmdbClient.searchMovies("batman", 3, null)).thenReturn(tmdbPage(3, 3, 3));
+        when(genreLookup.genreNames()).thenReturn(Map.of(28, "Action"));
+
+        MovieSearchResponse result = service.search(criteria("Action", 1));
+
+        assertThat(result.results()).extracting(MovieSummary::id).containsExactly(1L, 2L, 3L);
+    }
+
+    @Test
+    void failureOnAnyPageKeepsItsTmdbReason() {
+        when(tmdbClient.searchMovies("batman", 1, null)).thenReturn(tmdbPage(1, 3, 1));
+        when(tmdbClient.searchMovies("batman", 2, null)).thenReturn(tmdbPage(2, 3, 2));
+        when(tmdbClient.searchMovies("batman", 3, null))
+                .thenThrow(new TmdbException(TmdbException.Reason.TIMEOUT, "timed out", null));
+        when(genreLookup.genreNames()).thenReturn(Map.of(28, "Action"));
+
+        assertThatThrownBy(() -> service.search(criteria("Action", 1)))
+                .isInstanceOfSatisfying(TmdbException.class,
+                        e -> assertThat(e.reason()).isEqualTo(TmdbException.Reason.TIMEOUT));
     }
 
     private static SearchCriteria criteria(String genre, int page) {
