@@ -105,6 +105,7 @@ The tests don't call the real TMDB API and don't need a token.
 
 - Filtering and sorting cover the 100 most relevant results, not every match
 - The cache and rate limits are in memory and per instance. Running several instances would call for a shared store such as Redis.
+
 ---
 
 ## Attribution
