@@ -4,6 +4,8 @@ By Melvin Abibula: https://github.com/SwainTime/MovieFinder
 
 ---
 
+![img.png](docs/img.png)
+
 A movie search web app built as a backend assessment for DEPT®. A Java/Spring Boot backend integrates the [TMDB API](https://developer.themoviedb.org/) and serves a clean REST API; a small React frontend uses it to search and browse movies. All design decisions, with the reasoning and alternatives behind them, are documented in [DECISIONS.md](DECISIONS.md).
 
 ## Features
