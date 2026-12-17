@@ -1,15 +1,14 @@
 package io.github.swaintime.moviefinder.tmdb;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
+import io.github.swaintime.moviefinder.tmdb.response.TmdbGenre;
+import io.github.swaintime.moviefinder.tmdb.response.TmdbGenreListResponse;
+import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
-import org.junit.jupiter.api.Test;
-
-import io.github.swaintime.moviefinder.tmdb.response.TmdbGenre;
-import io.github.swaintime.moviefinder.tmdb.response.TmdbGenreListResponse;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 class TmdbGenreLookupTest {
 

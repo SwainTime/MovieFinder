@@ -1,8 +1,5 @@
 package io.github.swaintime.moviefinder.common;
 
-import java.time.Duration;
-import java.util.List;
-
 import io.github.swaintime.moviefinder.common.ratelimit.RateLimitFilter;
 import io.github.swaintime.moviefinder.common.ratelimit.RateLimitProperties;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -14,6 +11,9 @@ import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import org.springframework.web.filter.CorsFilter;
 import tools.jackson.databind.ObjectMapper;
+
+import java.time.Duration;
+import java.util.List;
 
 @Configuration
 @EnableConfigurationProperties({CorsProperties.class, RateLimitProperties.class})

@@ -1,18 +1,8 @@
 package io.github.swaintime.moviefinder.tmdb;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
-import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
-import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
-import static org.springframework.test.web.client.response.MockRestResponseCreators.*;
-
-import java.net.ConnectException;
-import java.net.http.HttpTimeoutException;
-import java.time.Duration;
-import java.util.Optional;
-
 import io.github.swaintime.moviefinder.tmdb.response.TmdbMovieDetails;
+import io.github.swaintime.moviefinder.tmdb.response.TmdbMovieResult;
+import io.github.swaintime.moviefinder.tmdb.response.TmdbSearchResponse;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpHeaders;
@@ -22,8 +12,15 @@ import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.test.web.client.ResponseActions;
 import org.springframework.web.client.RestClient;
 
-import io.github.swaintime.moviefinder.tmdb.response.TmdbMovieResult;
-import io.github.swaintime.moviefinder.tmdb.response.TmdbSearchResponse;
+import java.net.ConnectException;
+import java.net.http.HttpTimeoutException;
+import java.time.Duration;
+import java.util.Optional;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.*;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.*;
 
 class TmdbClientTest {
 

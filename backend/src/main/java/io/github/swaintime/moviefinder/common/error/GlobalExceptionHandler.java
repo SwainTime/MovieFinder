@@ -1,8 +1,8 @@
 package io.github.swaintime.moviefinder.common.error;
 
-import java.util.ArrayList;
-import java.util.List;
-
+import io.github.swaintime.moviefinder.movie.MovieNotFoundException;
+import io.github.swaintime.moviefinder.tmdb.TmdbException;
+import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.MessageSourceResolvable;
@@ -17,9 +17,8 @@ import org.springframework.web.method.annotation.HandlerMethodValidationExceptio
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
-import io.github.swaintime.moviefinder.movie.MovieNotFoundException;
-import io.github.swaintime.moviefinder.tmdb.TmdbException;
-import jakarta.servlet.http.HttpServletRequest;
+import java.util.ArrayList;
+import java.util.List;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {

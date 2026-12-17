@@ -1,13 +1,12 @@
 package io.github.swaintime.moviefinder.movie;
 
-import static org.assertj.core.api.Assertions.assertThat;
+import io.github.swaintime.moviefinder.movie.dto.MovieSummary;
+import org.junit.jupiter.api.Test;
 
 import java.time.LocalDate;
 import java.util.List;
 
-import org.junit.jupiter.api.Test;
-
-import io.github.swaintime.moviefinder.movie.dto.MovieSummary;
+import static org.assertj.core.api.Assertions.assertThat;
 
 class MovieFilterTest {
 
