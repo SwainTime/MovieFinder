@@ -2,16 +2,16 @@ package io.github.swaintime.moviefinder.movie;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.*;
 
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
 import io.github.swaintime.moviefinder.movie.dto.MovieDetails;
+import io.github.swaintime.moviefinder.movie.dto.MovieSummary;
 import io.github.swaintime.moviefinder.tmdb.response.TmdbMovieDetails;
 import org.junit.jupiter.api.Test;
 
@@ -34,7 +34,7 @@ class MovieServiceTest {
             Duration.ofSeconds(2),
             Duration.ofSeconds(5)));
 
-    private final MovieService service = new MovieService(tmdbClient, genreLookup, mapper);
+    private final MovieService service = new MovieService(tmdbClient, genreLookup, mapper,  new MovieFilter());
 
     @Test
     void searchTrimAndGenres() {
@@ -69,5 +69,90 @@ class MovieServiceTest {
         when(tmdbClient.getMovieDetails(999)).thenReturn(Optional.empty());
 
         assertThrows(MovieNotFoundException.class, () -> service.details(999));
+    }
+
+    @Test
+    void filteredSearchPoolsAtMostFiveTmdbPages() {
+        for (int page = 1; page <= 5; page++) {
+            when(tmdbClient.searchMovies("batman", page, null)).thenReturn(tmdbPage(page, 10, page));
+        }
+        when(genreLookup.genreNames()).thenReturn(Map.of(28, "Action"));
+
+        MovieSearchResponse result = service.search(criteria("Action", 1));
+
+        verify(tmdbClient, never()).searchMovies("batman", 6, null);
+        assertThat(result.totalResults()).isEqualTo(5);
+        assertThat(result.resultsLimited()).isTrue();
+    }
+
+    @Test
+    void filteredSearchOnlyFetchesExistingPages() {
+        when(tmdbClient.searchMovies("batman", 1, null)).thenReturn(tmdbPage(1, 2, 1));
+        when(tmdbClient.searchMovies("batman", 2, null)).thenReturn(tmdbPage(2, 2, 2));
+        when(genreLookup.genreNames()).thenReturn(Map.of(28, "Action"));
+
+        MovieSearchResponse result = service.search(criteria("Action", 1));
+
+        verify(tmdbClient, never()).searchMovies("batman", 3, null);
+        assertThat(result.totalResults()).isEqualTo(2);
+        assertThat(result.resultsLimited()).isFalse();
+    }
+
+    @Test
+    void filteredResultsArePaginatedByTheBackend() {
+        List<TmdbMovieResult> firstTwenty = new ArrayList<>();
+        List<TmdbMovieResult> nextFive = new ArrayList<>();
+        for (int id = 1; id <= 20; id++) {
+            firstTwenty.add(tmdbMovie(id));
+        }
+        for (int id = 21; id <= 25; id++) {
+            nextFive.add(tmdbMovie(id));
+        }
+        when(tmdbClient.searchMovies("batman", 1, null)).thenReturn(new TmdbSearchResponse(1, firstTwenty, 2, 25));
+        when(tmdbClient.searchMovies("batman", 2, null)).thenReturn(new TmdbSearchResponse(2, nextFive, 2, 25));
+        when(genreLookup.genreNames()).thenReturn(Map.of(28, "Action"));
+
+        MovieSearchResponse result = service.search(criteria("Action", 2));
+
+        assertThat(result.page()).isEqualTo(2);
+        assertThat(result.totalPages()).isEqualTo(2);
+        assertThat(result.totalResults()).isEqualTo(25);
+        assertThat(result.results()).extracting(MovieSummary::id).containsExactly(21L, 22L, 23L, 24L, 25L);
+    }
+
+    @Test
+    void pageBeyondTheLastIsEmpty() {
+        when(tmdbClient.searchMovies("batman", 1, null)).thenReturn(tmdbPage(1, 1, 1));
+        when(genreLookup.genreNames()).thenReturn(Map.of(28, "Action"));
+
+        MovieSearchResponse result = service.search(criteria("Action", 3));
+
+        assertThat(result.results()).isEmpty();
+        assertThat(result.totalResults()).isEqualTo(1);
+    }
+
+    @Test
+    void duplicateMoviesAcrossPagesAreRemoved() {
+        when(tmdbClient.searchMovies("batman", 1, null))
+                .thenReturn(new TmdbSearchResponse(1, List.of(tmdbMovie(1), tmdbMovie(2)), 2, 4));
+        when(tmdbClient.searchMovies("batman", 2, null))
+                .thenReturn(new TmdbSearchResponse(2, List.of(tmdbMovie(2), tmdbMovie(3)), 2, 4));
+        when(genreLookup.genreNames()).thenReturn(Map.of(28, "Action"));
+
+        MovieSearchResponse result = service.search(criteria("Action", 1));
+
+        assertThat(result.results()).extracting(MovieSummary::id).containsExactly(1L, 2L, 3L);
+    }
+
+    private static SearchCriteria criteria(String genre, int page) {
+        return new SearchCriteria("batman", page, null, genre, null, null);
+    }
+
+    private static TmdbSearchResponse tmdbPage(int page, int totalPages, int movieId) {
+        return new TmdbSearchResponse(page, List.of(tmdbMovie(movieId)), totalPages, totalPages);
+    }
+
+    private static TmdbMovieResult tmdbMovie(int id) {
+        return new TmdbMovieResult(id, "Movie " + id, "Story.", "2008-07-16", "/poster.jpg", 7.0, 100, List.of(28));
     }
 }

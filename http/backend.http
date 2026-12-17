@@ -32,3 +32,13 @@ Accept: application/json
 GET http://localhost:8080/api/bomb
 Accept: application/json
 ###
+
+### Sorting
+GET http://localhost:8080/api/movies?query=batman&genre=action&sort=rating
+Accept: application/json
+###
+
+### Sorting
+GET http://localhost:8080/api/movies?query=batman&minRating=7&page=2
+Accept: application/json
+###

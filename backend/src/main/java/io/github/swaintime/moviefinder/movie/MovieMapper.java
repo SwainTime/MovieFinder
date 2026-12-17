@@ -18,6 +18,8 @@ import java.util.Objects;
 
 @Component
 public class MovieMapper {
+
+
     private final TmdbProperties properties;
 
     public MovieMapper(TmdbProperties properties) {
@@ -37,7 +39,7 @@ public class MovieMapper {
             totalPages = response.totalPages();
         }
 
-        return new MovieSearchResponse(results, response.page(), totalPages, totalResults);
+        return new MovieSearchResponse(results, response.page(), totalPages, totalResults, false);
     }
 
     MovieSummary toSummary(TmdbMovieResult movie, Map<Integer, String> genreNames) {

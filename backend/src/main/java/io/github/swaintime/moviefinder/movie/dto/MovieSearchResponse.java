@@ -6,7 +6,8 @@ public record MovieSearchResponse(
         List<MovieSummary> results,
         int page,
         int totalPages,
-        int totalResults) {
+        int totalResults,
+        boolean resultsLimited) {
 
     public MovieSearchResponse {
         results = List.copyOf(results);
